@@ -1,0 +1,12 @@
+/bin/
+/pluto
+/pluto.yaml
+*.sock
+*.state.json
+*.log
+*.test
+*.out
+.env
+.DS_Store
+.idea/
+.vscode/

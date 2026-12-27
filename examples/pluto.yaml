@@ -1,0 +1,11 @@
+# No scripts or services are required. Print UTC on startup and every 10 seconds.
+plugins:
+  - name: clock
+    command: ["/bin/date", "-u"]
+    jobs:
+      - type: startup
+        args: ["+started %Y-%m-%dT%H:%M:%SZ"]
+      - type: cron
+        intervals: [10]
+        args: ["+tick %H:%M:%S"]
+        timeoutSec: 5
