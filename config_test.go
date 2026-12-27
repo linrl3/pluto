@@ -94,3 +94,46 @@ func TestInvalidJobs(t *testing.T) {
 		}
 	}
 }
+
+func TestTelemetryConfig(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	const good = `telemetry:
+  endpoint: https://collector.example.org:4318
+  authorizationFile: ./auth
+  resource:
+    service.name: sample
+plugins:
+  - name: example
+    command: [./collect]
+    jobs:
+      - type: cron
+        intervals: [30]
+`
+	load := func(data string) (Config, error) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return Load(path)
+	}
+	cfg, err := load(good)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Plugins[0].Dir != filepath.Dir(path) || cfg.Telemetry.AuthorizationFile != filepath.Join(filepath.Dir(path), "auth") {
+		t.Fatal("incorrect path resolution")
+	}
+	for _, bad := range []string{
+		strings.Replace(good, "https://collector.example.org:4318", "missing-scheme", 1),
+		strings.Replace(good, "authorizationFile", "credentials", 1),
+		strings.Replace(good, "endpoint:", "listen: 0.0.0.0:1999\n  endpoint:", 1),
+	} {
+		if _, err := load(bad); err == nil {
+			t.Errorf("accepted invalid config %q", bad)
+		}
+	}
+	if m, err := New(cfg, nil); err == nil {
+		m.Close()
+		t.Fatal("started with missing authorization file")
+	}
+}

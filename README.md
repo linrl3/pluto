@@ -2,7 +2,7 @@
 
 Pluto schedules local scripts and supervises foreground processes on Linux and macOS. One binary handles both roles. Run `pluto server` to host the jobs, then use `pluto listjob`, `pluto start` and `pluto stop` to manage them through a private Unix socket.
 
-Bring your own scripts or executables. Pluto reads a YAML file, runs commands as the current user and writes structured logs to stderr. You can also [embed the scheduler in Go](#embed-in-go).
+Bring your own scripts or executables. They can submit metrics and logs to Pluto for [OpenTelemetry export](docs/telemetry.md). Pluto reads a YAML file, runs commands as the current user and writes structured logs to stderr. You can also [embed the scheduler in Go](#embed-in-go).
 
 ## Quick start
 
@@ -57,9 +57,20 @@ A job runs one attempt at a time and skips missed triggers. Different jobs can r
 
 See the [configuration and operations guide](docs/configuration.md) for restart policies, timeouts, saved state, local HTTP endpoints and optional Linux cgroup v2 support. Review the [security model](SECURITY.md) before deployment.
 
+## Export metrics and logs
+
+Add a top-level `telemetry` block to your configuration when a script needs to report observations.
+
+```yaml
+telemetry:
+  endpoint: "http://127.0.0.1:4318"
+```
+
+Pluto gives each plugin a local URL and a token. Scripts submit JSON over loopback. Pluto validates the batch, adds resource attributes and sends it to an OTLP/HTTP receiver. Omit `telemetry` to run jobs without the telemetry listener or exporter. See [the submission format and examples](docs/telemetry.md).
+
 ## Embed in Go
 
-Import `github.com/linrl3/pluto` to manage jobs from a Go application. The host controls the lifecycle. The library runs without a socket or saved state.
+Import `github.com/linrl3/pluto` to manage jobs from a Go application. The host controls the lifecycle. The library skips the CLI control socket and saved state. With `telemetry` configured, `New` opens the loopback receiver and `Close` releases it.
 
 ```go
 import (
@@ -94,4 +105,4 @@ Run `make verify` to check formatting and dependencies, run Go vet and race-enab
 
 ## Licensing
 
-Pluto has no project license yet. [Third-party notices](THIRD_PARTY_NOTICES.md) cover the Go runtime and YAML parser.
+Pluto has no project license yet. [Third-party notices](THIRD_PARTY_NOTICES.md) cover the Go runtime, YAML parser and OTLP dependencies.

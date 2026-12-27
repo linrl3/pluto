@@ -1,10 +1,10 @@
 # Configuration and operations
 
-Pluto reads one YAML document at startup. `pluto check -c FILE` validates its structure and scheduling rules without starting anything. It does not check script existence, executable permissions or resource delegation. Check the runtime logs and `listjob` for launch failures.
+Pluto reads one YAML document at startup. `pluto check -c FILE` validates its structure and scheduling rules without starting anything. It does not check script existence, executable permissions, resource delegation, credential files or receiver availability. Check the runtime logs and `listjob` for launch failures.
 
 ## Plugin fields
 
-The top-level `plugins` list must contain at least one group. Unknown fields, duplicate names, null values and invalid jobs fail validation, even in disabled groups. Quote time patterns and arguments that could be interpreted as YAML numbers or booleans.
+The top-level `plugins` list must contain at least one group. The optional top-level [`telemetry` block](telemetry.md) enables local submission and OTLP export. Unknown fields, duplicate names, null values and invalid jobs fail validation, even in disabled groups. Quote time patterns and arguments that could be interpreted as YAML numbers or booleans.
 
 | Field | Meaning |
 | --- | --- |

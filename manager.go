@@ -5,25 +5,29 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os/exec"
 	"slices"
 	"sync"
 	"time"
 
 	"github.com/linrl3/pluto/internal/runner"
+	"github.com/linrl3/pluto/internal/telemetry"
 )
 
 // Manager owns the lifetime of a set of plugins. Its methods are safe for
 // concurrent use. Use New to create one and Close to release its processes.
 type Manager struct {
-	mu     sync.Mutex // serialize lifecycle changes, never needed by jobs
-	closed bool
-	groups []*group
-	byName map[string]*group
+	mu       sync.Mutex // serialize lifecycle changes, never needed by jobs
+	closed   bool
+	groups   []*group
+	byName   map[string]*group
+	receiver *telemetry.Server
 }
 
 type group struct {
 	plugin Plugin
+	env    []string
 	logger *slog.Logger
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
@@ -32,8 +36,9 @@ type group struct {
 	state PluginStatus
 }
 
-// New validates and snapshots the configuration. No jobs start until StartAll
-// or Start is called. A nil logger uses the standard slog logger.
+// New validates and snapshots the configuration and opens the optional
+// loopback receiver. No jobs start until StartAll or Start is called.
+// A nil logger uses the standard slog logger.
 func New(cfg Config, logger *slog.Logger) (*Manager, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
@@ -59,6 +64,17 @@ func New(cfg Config, logger *slog.Logger) (*Manager, error) {
 		g := &group{plugin: p, logger: logger.With("plugin", p.Name), state: s}
 		m.groups = append(m.groups, g)
 		m.byName[p.Name] = g
+	}
+	if cfg.Telemetry != nil {
+		names := slices.Collect(maps.Keys(m.byName))
+		receiver, err := telemetry.NewServer(*cfg.Telemetry, names, logger)
+		if err != nil {
+			return nil, fmt.Errorf("telemetry: %w", err)
+		}
+		m.receiver = receiver
+		for _, g := range m.groups {
+			g.env = receiver.Env(g.plugin.Name)
+		}
 	}
 	return m, nil
 }
@@ -135,6 +151,9 @@ func (m *Manager) Close() {
 	}
 	for _, g := range m.groups {
 		g.stop()
+	}
+	if m.receiver != nil {
+		m.receiver.Close()
 	}
 }
 
@@ -226,7 +245,7 @@ func (g *group) worker(ctx context.Context, i int) {
 			defer cancel()
 		}
 		logger.Info("starting")
-		lastErr = runner.Run(attempt, g.plugin.Dir, g.plugin.Cgroup, argv, logger)
+		lastErr = runner.Run(attempt, g.plugin.Dir, g.plugin.Cgroup, argv, logger, g.env...)
 		result := outcome(lastErr)
 		if lastErr != nil && ctx.Err() == nil {
 			logger.Error("job failed", "result", result, "error", lastErr)

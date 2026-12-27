@@ -13,13 +13,18 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/linrl3/pluto/internal/telemetry"
 	"go.yaml.in/yaml/v3"
 )
 
 // Config is the complete configuration for one manager.
 type Config struct {
-	Plugins []Plugin `yaml:"plugins"`
+	Plugins   []Plugin         `yaml:"plugins"`
+	Telemetry *TelemetryConfig `yaml:"telemetry,omitempty" json:",omitempty"`
 }
+
+// TelemetryConfig enables the local receiver and OTLP exporter.
+type TelemetryConfig = telemetry.Config
 
 // Plugin runs Command followed by each job's Args. Nil switches default to true.
 type Plugin struct {
@@ -43,7 +48,7 @@ type Job struct {
 	TimeoutSec         int      `yaml:"timeoutSec,omitempty"`
 }
 
-// Load reads one YAML document. Relative working directories are resolved
+// Load reads one YAML document. Relative plugin and authorization paths resolve
 // against the configuration file, so invoking the CLI elsewhere is safe.
 func Load(path string) (Config, error) {
 	data, err := os.ReadFile(path)
@@ -87,6 +92,9 @@ func Load(path string) (Config, error) {
 			p.Dir = filepath.Join(base, p.Dir)
 		}
 	}
+	if t := cfg.Telemetry; t != nil && t.AuthorizationFile != "" && !filepath.IsAbs(t.AuthorizationFile) {
+		t.AuthorizationFile = filepath.Join(base, t.AuthorizationFile)
+	}
 	if err := cfg.Validate(); err != nil {
 		return Config{}, err
 	}
@@ -114,6 +122,11 @@ var pluginName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
 func (cfg Config) Validate() error {
 	if len(cfg.Plugins) == 0 {
 		return errors.New("plugins must contain at least one entry")
+	}
+	if cfg.Telemetry != nil {
+		if err := cfg.Telemetry.Validate(); err != nil {
+			return fmt.Errorf("telemetry: %w", err)
+		}
 	}
 	names := make(map[string]bool)
 	for i, p := range cfg.Plugins {

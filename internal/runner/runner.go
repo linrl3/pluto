@@ -20,7 +20,7 @@ const (
 
 // Run starts argv directly, without a shell. Cancellation takes precedence
 // over any exit status produced while shutting down.
-func Run(ctx context.Context, dir, cgroupPath string, argv []string, logger *slog.Logger) error {
+func Run(ctx context.Context, dir, cgroupPath string, argv []string, logger *slog.Logger, env ...string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -33,6 +33,9 @@ func Run(ctx context.Context, dir, cgroupPath string, argv []string, logger *slo
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Cancel = nil // Check ctx on Start; supervise the whole group ourselves.
 	cmd.Dir = dir
+	if len(env) != 0 {
+		cmd.Env = append(cmd.Environ(), env...)
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	stdout, out, err := os.Pipe()
 	if err != nil {
