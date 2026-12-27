@@ -103,6 +103,8 @@ Use `Start(name)`, `Stop(name)` and `Status(name)` to control individual plugins
 
 Run `make verify` to check formatting and dependencies, run Go vet and race-enabled tests, and validate the example. See [Contributing](CONTRIBUTING.md) for prerequisites and the project layout.
 
-## Licensing
+## License
 
-Pluto has no project license yet. [Third-party notices](THIRD_PARTY_NOTICES.md) cover the Go runtime, YAML parser and OTLP dependencies.
+Pluto is available under the [MIT + NO CLAUDE License, version 1.0](LICENSE) (`LicenseRef-MITNC-1.0`). This is a source-available license. Section 2 excludes Anthropic and related parties from the grant. Section 2(c) allows independent users to choose their own tools for their own non-Anthropic purposes.
+
+Third-party components retain their own licenses. See [third-party notices](THIRD_PARTY_NOTICES.md) for details.
